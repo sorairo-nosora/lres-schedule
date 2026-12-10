@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新年度プラン</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;background:#f5f4f0;color:#1a1a18;font-size:13px;padding:10px}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer;border:1px solid #ccc;background:#fff;border-radius:7px;padding:5px 10px;color:#1a1a18}
+button.pri{background:#185fa5;border-color:#185fa5;color:#fff;font-weight:600}
+button.danger{color:#a32d2d}
+button:disabled{opacity:.4;cursor:default}
+select,input,textarea{border:1px solid #ccc;border-radius:6px;padding:5px 7px;background:#fff;color:#1a1a18}
+a{color:#185fa5}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.bar h1{font-size:17px;margin-right:6px}
+.sp{flex:1}
+.sum{display:inline-block;border-radius:14px;padding:3px 10px;font-weight:600;background:#fff;border:1px solid #ddd;cursor:pointer}
+.tabs button.on{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.trays{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.tray{flex:1;min-width:240px;background:#fff;border:1.5px dashed #bbb;border-radius:10px;padding:7px 9px;min-height:62px}
+.tray h3{font-size:12px;margin-bottom:5px}
+.tray.pool{border-color:#e0a030;background:#fffaf0}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:7px;overflow-x:auto;align-items:start}
+.day{background:#eceae3;border-radius:10px;padding:6px;min-height:200px}
+.day h2{font-size:13px;text-align:center;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.day h2 button{font-size:11px;padding:2px 7px}
+.cls{border:1px solid rgba(0,0,0,.18);border-radius:9px;padding:6px 7px;margin-bottom:7px;background:#fff}
+.cls.locked{opacity:.62}
+.cls-h{display:flex;gap:4px;align-items:flex-start;cursor:pointer}
+.cls-t{flex:1;font-weight:700;line-height:1.35}
+.cls-t small{display:block;font-weight:400;color:#555;font-size:11px}
+.lock{border:none;background:transparent;padding:0 2px;font-size:13px}
+.cls:not(.locked) .lock{opacity:.3}
+.badge{display:inline-block;font-size:10px;border-radius:6px;padding:0 5px;background:#1a1a18;color:#fff;font-weight:600;vertical-align:1px}
+.badge.mv{background:#b25c00}
+.members{margin-top:5px;display:flex;flex-wrap:wrap;gap:3px}
+.stu{display:inline-flex;align-items:center;gap:3px;border:1px solid #bbb;border-radius:12px;padding:2px 8px;background:#fff;cursor:grab;font-size:12px;font-weight:600;user-select:none}
+.stu i{font-style:normal;font-weight:400;font-size:10px;color:#666}
+.stu.ask{background:#fff1c9;border-color:#d99a00}
+.stu.fit,.stu.ok{background:#e2f2d8;border-color:#4d8a28}
+.stu.ng{background:#fbdede;border-color:#c0392b;color:#8a1c1c}
+.warn{font-size:11px;color:#a32d2d;margin-top:4px;line-height:1.35}
+.info{font-size:11px;color:#7a5a00;margin-top:3px;line-height:1.35}
+.drop{outline:2.5px solid #185fa5;outline-offset:1px}
+.legend{font-size:11px;color:#555;margin-top:8px;line-height:1.9}
+.panel{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px;overflow-x:auto}
+.panel h2{font-size:14px;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border:1px solid #ccc;padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#f0eee8;white-space:nowrap}
+tr.click{cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:12px;z-index:10}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:12px;padding:14px 16px;width:470px;max-width:100%;max-height:92vh;overflow-y:auto}
+.box h3{font-size:15px;margin-bottom:8px}
+.box h4{font-size:12px;margin:12px 0 5px;color:#444}
+.fr{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.fr label{width:90px;flex-shrink:0;font-size:12px;color:#555}
+.fr>input[type=text],.fr>select,.fr>textarea{flex:1;min-width:0}
+.cand{display:flex;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:5px 0}
+.cand div{flex:1;font-size:12px}
+.cand small{display:block;color:#666}
+.foot{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+.empty{background:#fff;border-radius:12px;padding:24px;max-width:560px;margin:30px auto;line-height:1.8}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1a1a18;color:#fff;border-radius:8px;padding:8px 14px;display:none;z-index:20}
+@media print{
+  @page{size:A4 landscape;margin:7mm}
+  body{background:#fff;padding:0;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar,.legend,.noprint,.day h2 button,.tray button,.tray:not(.has),.lock,#toast,.modal{display:none!important}
+  #print-title{display:block!important}
+  .grid{grid-template-columns:repeat(5,1fr);overflow:visible;gap:4px}
+  .day{padding:3px;min-height:0;background:#f3f2ee}
+  .cls{padding:3px 4px;margin-bottom:4px;break-inside:avoid}
+  .stu{font-size:9px;padding:0 4px}
+  .warn,.info,.cls-t small,.stu i{font-size:8px}
+  .panel{padding:0;overflow:visible}
+  table{font-size:10px}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+<div id="toast"></div>
+<script>
+'use strict';
+// ===== 定数 =====
+const SRC_KEY='eikaiwa_main';      // 時間割アプリの保存データ（このページは読むだけ。絶対に書き込まない）
+const PLAN_KEY='eikaiwa_plan_v1';  // 新年度プランの保存先
+const DJ=['','月','火','水','木','金','土','日'];
+const DAYS=[2,3,4,5,6];
+const GRADES=['T0','PS1','PS2','PS3','E1','E2','E3','E4','E5','E6','JHS1','JHS2','JHS3','HS1','HS2','HS3','grad'];
+const GL=Object.fromEntries(GRADES.map(g=>[g,g==='T0'?'未就園':g==='grad'?'卒業':g])); // 表記は時間割アプリに合わせる
+const DEF_SET={kidsStart:'16:00',teenStart:'18:00',satNoon:'12:00',cap:0};
+const TYPE_L={kids:'キッズ',adult:'大人',private:'プライベート'};
+
+let S=loadState();          // {plans:[], cur, settings}
+let tab='grid';
+let undo=[];
+let drag=null;
+
+// ===== 共通 =====
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const mins=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0);};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const nendoNow=()=>{const d=new Date();return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1;};
+const gi=g=>GRADES.indexOf(g);
+const plan=()=>S.plans.find(p=>p.id===S.cur)||null;
+const clsById=(p,id)=>p.classes.find(c=>c.id===id)||null;
+const slotKey=c=>c.dow+'|'+c.start+'|'+c.end;
+const slotText=o=>o?DJ[o.dow]+' '+o.start+'–'+o.end:'';
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600);}
+
+function loadState(){
+  let s=null;
+  try{s=JSON.parse(localStorage.getItem(PLAN_KEY));}catch(e){}
+  if(!s||!Array.isArray(s.plans))s={plans:[],cur:null,settings:{}};
+  s.settings=Object.assign({},DEF_SET,s.settings);
+  return s;
+}
+function saveState(){
+  try{localStorage.setItem(PLAN_KEY,JSON.stringify(S));}
+  catch(e){toast('⚠️ 保存できませんでした。「書き出し」でファイルに控えてください');}
+}
+// 変更はすべてここを通す（元に戻すに対応）
+function change(fn){
+  undo.push(JSON.stringify(S));if(undo.length>60)undo.shift();
+  fn();saveState();render();
+}
+function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());saveState();render();}
+
+// ===== 時間割データから案を作る =====
+function readSource(){
+  try{const d=JSON.parse(localStorage.getItem(SRC_KEY));return d&&d.D&&Array.isArray(d.D.classes)?d.D:null;}
+  catch(e){return null;}
+}
+function stillMember(sd){
+  const t=today();
+  if(!sd)return true;
+  if(Array.isArray(sd.periods)&&sd.periods.length)return sd.periods.some(p=>!p.leave||p.leave>t);
+  return !(sd.leaveDate&&sd.leaveDate<=t);
+}
+function buildPlan(D,name){
+  const target=nendoNow()+1;
+  const p={id:uid('p'),name,nendo:target,created:today(),classes:[],students:{},pool:[],left:[]};
+  D.classes.filter(c=>c&&DAYS.includes(c.dow)&&!(c.leaveDate&&c.leaveDate<=today())).forEach(c=>{
+    const type=c.isPrivate?'private':c.kids?'kids':'adult';
+    const nc={id:uid('c'),srcId:c.id,dow:c.dow,start:c.start,end:c.end,level:c.level||'',textbook:c.textbook||'',color:c.color||'#ffffff',type,locked:type!=='kids',members:[],orig:{dow:c.dow,start:c.start,end:c.end}};
+    const origin={cid:nc.id,dow:c.dow,start:c.start,end:c.end,textbook:nc.textbook,label:c.level||''};
+    (c.students||[]).forEach(n=>{
+      const sd=(c.sd||{})[n];
+      if(!stillMember(sd))return;
+      let grade='';
+      if(sd&&sd.bg&&sd.bn!=null&&gi(sd.bg)>=0)grade=GRADES[Math.max(0,Math.min(gi(sd.bg)+target-sd.bn,GRADES.length-1))];
+      const onLeave=!!(sd&&(sd.leaveHistory||[]).some(h=>today()>=h.from&&(h.to==null||today()<h.to)));
+      const s={id:uid('s'),name:n,grade,note:(sd&&sd.note)||'',origin:Object.assign({},origin),avail:{},memo:'',onLeave};
+      p.students[s.id]=s;
+      if(grade==='grad')p.left.push(s.id);else nc.members.push(s.id);
+    });
+    p.classes.push(nc);
+  });
+  return p;
+}
+function newFromSource(){
+  const D=readSource();
+  if(!D){alert('このブラウザに時間割データがありません。\n先に時間割アプリを開いて、最新データを表示してから戻ってきてください。');return;}
+  const name=prompt('案の名前を入力してください','案'+String.fromCharCode(65+S.plans.length%26));
+  if(!name||!name.trim())return;
+  change(()=>{const p=buildPlan(D,name.trim());S.plans.push(p);S.cur=p.id;});
+}
+function duplicatePlan(){
+  const p=plan();if(!p)return;
+  const name=prompt('コピーした案の名前',p.name+'のコピー');
+  if(!name||!name.trim())return;
+  change(()=>{const q=JSON.parse(JSON.stringify(p));q.id=uid('p');q.name=name.trim();q.created=today();S.plans.push(q);S.cur=q.id;});
+}
+function renamePlan(){
+  const p=plan();if(!p)return;
+  const name=prompt('案の名前',p.name);
+  if(!name||!name.trim())return;
+  change(()=>{plan().name=name.trim();});
+}
+function deletePlan(){
+  const p=plan();if(!p)return;
+  if(!confirm('「'+p.name+'」を削除しますか？'))return;
+  change(()=>{S.plans=S.plans.filter(x=>x.id!==p.id);S.cur=S.plans.length?S.plans[0].id:null;});
+}
+
+// ===== 判定 =====
+function whereIs(p,sid){
+  const c=p.classes.find(x=>x.members.includes(sid));
+  if(c)return c;
+  return p.left.includes(sid)?'left':'pool';
+}
+function availFit(a,c){
+  if(!a)return null;
+  if(a.s==='ok')return true;
+  if(a.s==='ng')return false;
+  return !(a.from&&mins(c.start)<mins(a.from))&&!(a.to&&mins(c.end)>mins(a.to));
+}
+function slotChanged(s,c){return !s.origin||s.origin.dow!==c.dow||s.origin.start!==c.start||s.origin.end!==c.end;}
+// same:変更なし / ask:要確認 / fit:希望に合う / ok:保護者確認OK / ng:通えない
+function status(s,c){
+  if(s.conf&&s.conf.key===slotKey(c))return s.conf.res;
+  const f=availFit(s.avail[c.dow],c);
+  if(f===false)return 'ng';
+  if(!slotChanged(s,c))return 'same';
+  return f?'fit':'ask';
+}
+function needsBook(s,c){
+  const nb=(c.textbook||'').trim();
+  return !!nb&&!s.hasBook&&nb!==((s.origin&&s.origin.textbook)||'').trim();
+}
+function teenOk(c){
+  const st=S.settings;
+  return c.dow===6?mins(c.start)<mins(st.satNoon):mins(c.start)>=mins(st.teenStart);
+}
+const isTeen=g=>/^J?HS/.test(g||'');
+function memberGrades(p,c){return c.members.map(id=>p.students[id].grade).filter(g=>gi(g)>=0);}
+function gradeLabel(p,c){
+  const g=[...new Set(memberGrades(p,c))].sort((a,b)=>gi(a)-gi(b));
+  if(!g.length)return '';
+  return g.length<=2?g.map(x=>GL[x]).join('・'):GL[g[0]]+'〜'+GL[g[g.length-1]];
+}
+const avgGrade=(p,c)=>{const g=memberGrades(p,c);return g.length?g.reduce((a,x)=>a+gi(x),0)/g.length:null;};
+function classWarnings(p,c){
+  const warn=[],info=[];
+  if(c.type!=='kids')return{warn,info};
+  const st=S.settings,g=memberGrades(p,c),isNewLevel=!g.length;
+  const teen=g.some(isTeen)||(isNewLevel&&/中[1-3学]|高[1-3校]|JHS|HS/.test(c.level));
+  const elemUp=g.some(x=>gi(x)>=gi('E1'));
+  if(teen&&!teenOk(c))warn.push('中高生は火〜金 '+st.teenStart+'以降か土曜午前');
+  else if(elemUp&&c.dow!==6&&mins(c.start)<mins(st.kidsStart))warn.push('小学生以上は '+st.kidsStart+' 以降');
+  if(st.cap>0&&c.members.length>st.cap)warn.push('定員超過 '+c.members.length+'／'+st.cap+'名');
+  if(g.length){
+    const lo=Math.min(...g.map(gi)),hi=Math.max(...g.map(gi));
+    if(hi-lo>=3)info.push('学年の幅が大きい（'+GL[GRADES[lo]]+'〜'+GL[GRADES[hi]]+'）');
+    const a=avgGrade(p,c);
+    const later=p.classes.find(o=>o.type==='kids'&&o.dow===c.dow&&mins(o.start)>mins(c.start)&&avgGrade(p,o)!==null&&a-avgGrade(p,o)>=1.5);
+    if(later)info.push('後の '+later.start+' のクラスより年上');
+  }
+  return{warn,info};
+}
+// 確認が必要な生徒の一覧
+function changeRows(p){
+  const rows=[];
+  Object.values(p.students).forEach(s=>{
+    const w=whereIs(p,s.id);
+    if(w==='pool'){rows.push({s,w,st:'pool',kind:'行き先未定',book:false});return;}
+    if(w==='left'){rows.push({s,w,st:'left',kind:s.grade==='grad'?'卒業':'退会予定',book:false});return;}
+    const st=status(s,w),book=needsBook(s,w);
+    let kind='';
+    if(!s.origin)kind='新規';
+    else if(slotChanged(s,w))kind='曜日・時間の変更';
+    else if(s.origin.cid!==w.id)kind='クラス変更（同じ時間）';
+    if(kind||book||st==='ng')rows.push({s,w,st,kind:kind||(book?'テキストのみ':'都合が合わない'),book});
+  });
+  const rank={pool:0,ng:1,ask:2,fit:3,ok:4,same:5,left:6};
+  return rows.sort((a,b)=>rank[a.st]-rank[b.st]||a.s.name.localeCompare(b.s.name,'ja'));
+}
+function counts(p){
+  const r=changeRows(p);
+  return{
+    changed:r.filter(x=>x.w!=='pool'&&x.w!=='left'&&x.kind!=='テキストのみ').length,
+    ask:r.filter(x=>x.st==='ask').length,
+    ng:r.filter(x=>x.st==='ng').length,
+    book:r.filter(x=>x.book).length,
+    pool:p.pool.length,
+    left:p.left.length,
+    warn:p.classes.reduce((a,c)=>a+classWarnings(p,c).warn.length,0)
+  };
+}
+
+// ===== 操作 =====
+function moveStudent(sid,dest){
+  const p=plan();if(!p||!p.students[sid])return false;
+  const from=whereIs(p,sid);
+  if((typeof from==='object'?from.id:from)===dest)return false;
+  const to=dest==='pool'||dest==='left'?null:clsById(p,dest);
+  if((from&&from.locked)||(to&&to.locked)){toast('🔒 固定されたクラスです。鍵を外してから移動してください');return false;}
+  change(()=>{
+    const q=plan();
+    q.classes.forEach(c=>{c.members=c.members.filter(x=>x!==sid);});
+    q.pool=q.pool.filter(x=>x!==sid);q.left=q.left.filter(x=>x!==sid);
+    if(dest==='pool')q.pool.push(sid);
+    else if(dest==='left')q.left.push(sid);
+    else clsById(q,dest).members.push(sid);
+  });
+  return true;
+}
+function moveClassDay(cid,dow){
+  const c=clsById(plan(),cid);
+  if(!c||c.dow===dow)return;
+  if(c.locked){toast('🔒 固定されたクラスです。鍵を外してから移動してください');return;}
+  change(()=>{clsById(plan(),cid).dow=dow;});
+}
+function toggleLock(cid){change(()=>{const c=clsById(plan(),cid);c.locked=!c.locked;});}
+
+// ===== 画面 =====
+function stuChip(p,sid,c){
+  const s=p.students[sid];
+  const st=c?status(s,c):'';
+  const mark={ask:'？',fit:'✓',ok:'✓✓',ng:'✕'}[st]||'';
+  const title=[s.origin?'現在: '+slotText(s.origin):'新規',s.memo,s.note].filter(Boolean).join('\n');
+  return '<span class="stu '+st+'" draggable="true" data-sid="'+s.id+'" title="'+esc(title)+'">'+
+    (mark?mark+' ':'')+esc(s.name)+(s.grade?'<i>'+GL[s.grade]+'</i>':'')+
+    (c&&needsBook(s,c)?'📕':'')+(s.memo||s.note?'📝':'')+(s.onLeave?'<i>休会中</i>':'')+(!s.origin?'<i>新</i>':'')+'</span>';
+}
+function classCard(p,c){
+  const {warn,info}=classWarnings(p,c);
+  const o=c.orig;
+  const moved=o&&(o.dow!==c.dow||o.start!==c.start||o.end!==c.end);
+  const label=(c.type==='kids'&&gradeLabel(p,c))||c.level||TYPE_L[c.type];
+  const body=c.locked
+    ?'<div class="members" style="font-size:11px;color:#555">'+TYPE_L[c.type]+'・'+c.members.map(id=>esc(p.students[id].name)).join('、')+'</div>'
+    :'<div class="members">'+(c.members.map(id=>stuChip(p,id,c)).join('')||'<span style="font-size:11px;color:#888">生徒をここへ</span>')+'</div>';
+  return '<div class="cls'+(c.locked?' locked':'')+'" data-cid="'+c.id+'" style="background:'+esc(c.color)+'">'+
+    '<div class="cls-h" draggable="'+(!c.locked)+'" data-act="edit-class" data-cid="'+c.id+'"><div class="cls-t">'+esc(c.start)+'–'+esc(c.end)+
+    (c.srcId?'':' <span class="badge">新設</span>')+(moved?' <span class="badge mv">時間変更</span>':'')+
+    '<small>'+esc(label)+(c.textbook?'　📕'+esc(c.textbook):'')+(moved?'<br>元: '+esc(slotText(o)):'')+'</small></div>'+
+    '<button class="lock" data-act="lock" data-cid="'+c.id+'" title="固定の切り替え">'+(c.locked?'🔒':'🔓')+'</button></div>'+
+    body+warn.map(w=>'<div class="warn">⚠️ '+esc(w)+'</div>').join('')+info.map(w=>'<div class="info">ℹ️ '+esc(w)+'</div>').join('')+'</div>';
+}
+function gridView(p){
+  const tray=(key,title,ids,cls)=>'<div class="tray '+cls+(ids.length?' has':'')+'" data-tray="'+key+'"><h3>'+title+'（'+ids.length+'）'+
+    (key==='pool'?' <button data-act="add-student" style="font-size:11px;padding:1px 7px">＋ 新しい生徒</button>':'')+
+    '</h3><div class="members">'+ids.map(id=>stuChip(p,id,null)).join('')+'</div></div>';
+  return '<div class="trays">'+tray('pool','🕒 行き先未定',p.pool,'pool')+tray('left','👋 退会予定・卒業',p.left,'')+'</div>'+
+    '<div class="grid">'+DAYS.map(d=>'<div class="day" data-dow="'+d+'"><h2><span>'+DJ[d]+'曜日</span><button data-act="add-class" data-dow="'+d+'">＋クラス</button></h2>'+
+      p.classes.filter(c=>c.dow===d).sort((a,b)=>mins(a.start)-mins(b.start)||mins(a.end)-mins(b.end)).map(c=>classCard(p,c)).join('')+'</div>').join('')+'</div>'+
+    '<div class="legend"><span class="stu">変更なし</span> <span class="stu ask">？ 要確認</span> <span class="stu fit">✓ 希望に合う</span> <span class="stu ok">✓✓ 保護者OK</span> <span class="stu ng">✕ 通えない</span>　📕 テキスト購入　📝 メモあり<br>'+
+    '生徒はドラッグで移動、クリックで通える曜日・移動先の候補を表示。クラスは見出しをドラッグで曜日移動、クリックで時間・テキストを編集。</div>';
+}
+function listView(p){
+  const rows=changeRows(p);
+  const stL={pool:'行き先未定',ng:'✕ 通えない',ask:'？ 要確認',fit:'✓ 希望に合う',ok:'✓✓ 保護者OK',same:'—',left:'—'};
+  const books={};
+  rows.filter(r=>r.book).forEach(r=>{(books[r.w.textbook]=books[r.w.textbook]||[]).push(r.s.name);});
+  const compare=S.plans.length>1?'<div class="panel noprint"><h2>案の比較</h2><table><tr><th>案</th><th>変更する生徒</th><th>要確認</th><th>通えない</th><th>行き先未定</th><th>退会・卒業</th><th>テキスト購入</th><th>ルール警告</th></tr>'+
+    S.plans.map(q=>{const n=counts(q);return '<tr><td>'+(q.id===p.id?'▶ ':'')+esc(q.name)+'</td><td>'+n.changed+'</td><td>'+n.ask+'</td><td>'+n.ng+'</td><td>'+n.pool+'</td><td>'+n.left+'</td><td>'+n.book+'</td><td>'+n.warn+'</td></tr>';}).join('')+'</table></div>':'';
+  return compare+'<div class="panel"><h2>確認リスト（'+rows.length+'名）</h2>'+
+    (rows.length?'<table><tr><th>生徒</th><th>新学年</th><th>内容</th><th>現在</th><th>この案</th><th>確認状況</th><th>テキスト購入</th><th>メモ</th></tr>'+
+    rows.map(r=>'<tr class="click" data-sid="'+r.s.id+'"><td>'+esc(r.s.name)+'</td><td>'+(GL[r.s.grade]||'')+'</td><td>'+r.kind+'</td><td>'+esc(slotText(r.s.origin))+'</td><td>'+(typeof r.w==='object'?esc(slotText(r.w)):'')+'</td><td>'+stL[r.st]+'</td><td>'+(r.book?esc(r.w.textbook):'')+'</td><td>'+esc(r.s.memo)+'</td></tr>').join('')+'</table>'
+    :'<div style="color:#888">現在の時間割から変更はありません。</div>')+'</div>'+
+    (Object.keys(books).length?'<div class="panel"><h2>テキスト購入のまとめ</h2><table><tr><th>テキスト</th><th>冊数</th><th>生徒</th></tr>'+
+    Object.keys(books).sort().map(b=>'<tr><td>'+esc(b)+'</td><td>'+books[b].length+'</td><td>'+books[b].map(esc).join('、')+'</td></tr>').join('')+'</table></div>':'');
+}
+function render(){
+  const p=plan();
+  const fileBtns='<button data-act="export" title="案をファイルに保存">書き出し</button><button data-act="import" title="書き出したファイルを読み込む">読み込み</button><input type="file" id="file" accept=".json" style="display:none">';
+  if(!p){
+    const has=!!readSource();
+    $('app').innerHTML='<div class="empty"><h1 style="font-size:19px">新年度プラン</h1>'+
+      '<p>今の時間割をコピーして、'+(nendoNow()+1)+'年度の案を作ります。学年は1つ繰り上がります。<br>ここで何を動かしても、<b>本番の時間割は変わりません。</b></p>'+
+      (has?'':'<p style="color:#a32d2d">このブラウザに時間割データがありません。先に<a href="index.html">時間割アプリ</a>を開いて最新データを表示してから戻ってきてください。</p>')+
+      '<p style="margin-top:12px"><button class="pri" data-act="new"'+(has?'':' disabled')+'>今の時間割から案を作る</button> '+fileBtns+' <a href="index.html" style="margin-left:8px">時間割に戻る</a></p></div>';
+    return;
+  }
+  const n=counts(p);
+  const sum=(l,v,col)=>'<span class="sum" data-act="tab" data-tab="list" style="'+(v?'color:'+col:'color:#999')+'">'+l+' '+v+'</span>';
+  $('app').innerHTML=
+    '<div class="bar"><h1>'+p.nendo+'年度プラン</h1><select id="plan-sel">'+S.plans.map(q=>'<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc(q.name)+'</option>').join('')+'</select>'+
+    '<button data-act="dup">コピー</button><button data-act="new">今の時間割から新規</button><button data-act="rename">名前変更</button><button class="danger" data-act="del">削除</button>'+
+    '<span class="sp"></span><button data-act="undo"'+(undo.length?'':' disabled')+'>↩ 元に戻す</button><button data-act="settings">ルール設定</button><button data-act="print">🖨 印刷</button>'+fileBtns+'<a href="index.html">時間割に戻る</a></div>'+
+    '<div class="bar"><span class="tabs"><button data-act="tab" data-tab="grid" class="'+(tab==='grid'?'on':'')+'">時間割の案</button> <button data-act="tab" data-tab="list" class="'+(tab==='list'?'on':'')+'">確認リスト</button></span>'+
+    sum('変更',n.changed,'#185fa5')+sum('要確認',n.ask,'#9a6b00')+sum('✕通えない',n.ng,'#a32d2d')+sum('行き先未定',n.pool,'#b25c00')+sum('退会・卒業',n.left,'#555')+sum('📕購入',n.book,'#6b2fa0')+sum('⚠️ルール',n.warn,'#a32d2d')+'</div>'+
+    '<h2 id="print-title" style="display:none;font-size:14px;margin-bottom:5px">'+p.nendo+'年度 時間割 '+esc(p.name)+'（'+today()+'）</h2>'+
+    (tab==='grid'?gridView(p):listView(p));
+}
+
+// ===== モーダル =====
+function openModal(html){$('box').innerHTML=html;$('modal').classList.add('on');}
+function closeModal(){$('modal').classList.remove('on');$('box').innerHTML='';}
+const opt=(v,l,sel)=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(l)+'</option>';
+const gradeOpts=sel=>opt('','未設定',sel)+GRADES.map(g=>opt(g,GL[g],sel)).join('');
+
+function candidates(p,s,curId){
+  const sg=gi(s.grade);
+  return p.classes.filter(c=>c.type==='kids'&&!c.locked&&c.id!==curId).map(c=>{
+    let score=0;const why=[];
+    const st=status(s,c),a=avgGrade(p,c);
+    if(st==='ng'){score-=100;why.push('✕ 都合が合わない');}
+    else if(st==='ok'||st==='fit'){score+=8;why.push('✓ 都合が合う');}
+    else if(st==='same'){score+=6;why.push('今と同じ時間');}
+    else why.push('都合は要確認');
+    if(sg>=0){
+      if(a===null){score-=3;why.push('生徒なし');}
+      else{const d=Math.abs(sg-a);score-=d*5;why.push(d<0.8?'学年が近い':d<1.8?'学年差 約1':'学年が離れている');}
+      if(isTeen(s.grade)&&!teenOk(c)){score-=50;why.push('⚠️ 中高生不可の時間');}
+    }
+    if(s.origin){
+      if(c.dow===s.origin.dow){score+=2;why.push('同じ曜日');}
+      if(c.textbook&&c.textbook===s.origin.textbook){score+=2;why.push('同じテキスト');}
+      else if(c.textbook)why.push('📕 '+c.textbook+' を購入');
+    }
+    return{c,score,why};
+  }).sort((a,b)=>b.score-a.score).slice(0,6);
+}
+function studentModal(sid){
+  const p=plan(),s=p.students[sid];if(!s)return;
+  const w=whereIs(p,sid),c=typeof w==='object'?w:null;
+  const dest=c?c.id:w;
+  const clsLabel=x=>DJ[x.dow]+' '+x.start+' '+((x.type==='kids'&&gradeLabel(p,x))||x.level||TYPE_L[x.type]);
+  const availRow=d=>{const a=s.avail[d]||{s:''};return '<div class="fr"><label>'+DJ[d]+'曜日</label><select data-av="'+d+'">'+
+    opt('','未確認',a.s)+opt('ok','◯ いつでも',a.s)+opt('range','時間指定',a.s)+opt('ng','✕ 不可',a.s)+'</select>'+
+    '<span data-range="'+d+'" style="'+(a.s==='range'?'':'display:none')+'"><input type="time" data-from="'+d+'" value="'+esc(a.from||'')+'"> 〜 <input type="time" data-to="'+d+'" value="'+esc(a.to||'')+'"></span></div>';};
+  const conf=c&&s.conf&&s.conf.key===slotKey(c)?s.conf.res:'';
+  openModal('<h3>'+esc(s.name)+'</h3>'+
+    '<div style="font-size:12px;color:#555;margin-bottom:8px">現在: '+(s.origin?esc(slotText(s.origin))+(s.origin.textbook?'　📕'+esc(s.origin.textbook):''):'新規（現在のクラスなし）')+(s.note?'<br>時間割の備考: '+esc(s.note):'')+'</div>'+
+    '<div class="fr"><label>新学年</label><select id="m-grade">'+gradeOpts(s.grade)+'</select></div>'+
+    '<div class="fr"><label>この案の所属</label><select id="m-dest">'+opt('pool','行き先未定',dest)+opt('left','退会予定・卒業',dest)+
+      p.classes.filter(x=>!x.locked||x.id===dest).sort((a,b)=>a.dow-b.dow||mins(a.start)-mins(b.start)).map(x=>opt(x.id,clsLabel(x),dest)).join('')+'</select></div>'+
+    (c?'<div class="fr"><label>保護者確認</label><select id="m-conf">'+opt('','まだ確認していない',conf)+opt('ok','OK（この時間で通える）',conf)+opt('ng','NG（通えない）',conf)+'</select></div>':'')+
+    (c&&c.textbook?'<div class="fr"><label>テキスト</label><span><label style="width:auto"><input type="checkbox" id="m-book"'+(s.hasBook?' checked':'')+'> 購入不要（持っている）</label></span></div>':'')+
+    '<div class="fr"><label>メモ</label><input type="text" id="m-memo" value="'+esc(s.memo)+'" placeholder="例: 習い事の都合、兄弟と同じ時間希望"></div>'+
+    '<h4>通える曜日・時間（分かる範囲で）</h4>'+DAYS.map(availRow).join('')+
+    (!c||c.type==='kids'?'<h4>移動先の候補</h4>'+(candidates(p,s,dest).map(x=>'<div class="cand"><div><b>'+esc(clsLabel(x.c))+'</b><small>'+esc(x.why.join(' / '))+'</small></div><button data-m="cand" data-cid="'+x.c.id+'">ここへ</button></div>').join('')||'<div style="color:#888;font-size:12px">候補のクラスがありません</div>'):'')+
+    '<div class="foot">'+(!s.origin?'<button class="danger" data-m="del-student">この生徒を削除</button><span class="sp"></span>':'')+'<button data-m="close">閉じる</button><button class="pri" data-m="save-student">保存</button></div>');
+  $('box').dataset.sid=sid;
+}
+function readStudentForm(sid){
+  const box=$('box');
+  const vals={grade:$('m-grade').value,memo:$('m-memo').value.trim(),dest:$('m-dest').value,conf:$('m-conf')?$('m-conf').value:null,book:$('m-book')?$('m-book').checked:null,avail:{}};
+  box.querySelectorAll('[data-av]').forEach(sel=>{
+    const d=sel.dataset.av;if(!sel.value)return;
+    vals.avail[d]={s:sel.value};
+    if(sel.value==='range'){vals.avail[d].from=box.querySelector('[data-from="'+d+'"]').value;vals.avail[d].to=box.querySelector('[data-to="'+d+'"]').value;}
+  });
+  return vals;
+}
+// 入力内容を保存し、必要なら移動する（destOverride: 候補ボタン）
+function saveStudent(sid,destOverride){
+  const v=readStudentForm(sid);
+  const p=plan(),w=whereIs(p,sid),curDest=typeof w==='object'?w.id:w;
+  const dest=destOverride||v.dest;
+  const before=JSON.stringify(S);
+  change(()=>{
+    const q=plan(),s=q.students[sid],c=clsById(q,curDest);
+    s.grade=v.grade;s.memo=v.memo;s.avail=v.avail;
+    if(v.book!==null)s.hasBook=v.book;
+    if(c&&v.conf!==null){
+      if(v.conf)s.conf={key:slotKey(c),res:v.conf};
+      else if(s.conf&&s.conf.key===slotKey(c))delete s.conf;
+    }
+  });
+  if(dest!==curDest&&moveStudent(sid,dest))undo.pop(); // 保存＋移動を1回の「元に戻す」にまとめる
+  if(JSON.stringify(S)===before)undo.pop();
+  closeModal();render();
+}
+function classModal(cid,dow){
+  const p=plan();
+  const c=cid?clsById(p,cid):{dow,start:'16:00',end:'16:50',level:'',textbook:'',color:'#faeeda',type:'kids',members:[],locked:false};
+  if(!c)return;
+  openModal('<h3>'+(cid?'クラスの編集':'クラスの新設')+'</h3>'+
+    (c.locked?'<p style="color:#a32d2d;font-size:12px;margin-bottom:8px">🔒 固定されたクラスです。変更するには鍵を外してください。</p>':'')+
+    '<div class="fr"><label>曜日</label><select id="c-dow">'+DAYS.map(d=>opt(String(d),DJ[d]+'曜日',String(c.dow))).join('')+'</select></div>'+
+    '<div class="fr"><label>時間</label><input type="time" id="c-start" step="300" value="'+esc(c.start)+'"> 〜 <input type="time" id="c-end" step="300" value="'+esc(c.end)+'"></div>'+
+    '<div class="fr"><label>種別</label><select id="c-type">'+Object.keys(TYPE_L).map(t=>opt(t,TYPE_L[t],c.type)).join('')+'</select></div>'+
+    '<div class="fr"><label>クラス名</label><input type="text" id="c-level" value="'+esc(c.level)+'" placeholder="例: 未就園 / 年少"></div>'+
+    '<div class="fr"><label>テキスト</label><input type="text" id="c-book" value="'+esc(c.textbook)+'" placeholder="新年度に使うテキスト"></div>'+
+    '<div class="foot">'+(cid&&!c.locked?'<button class="danger" data-m="del-class">クラスをなくす</button><span class="sp"></span>':'')+'<button data-m="close">閉じる</button>'+(c.locked?'':'<button class="pri" data-m="save-class">保存</button>')+'</div>');
+  $('box').dataset.cid=cid||'';
+}
+function saveClass(cid){
+  const v={dow:+$('c-dow').value,start:$('c-start').value,end:$('c-end').value,type:$('c-type').value,level:$('c-level').value.trim(),textbook:$('c-book').value.trim()};
+  if(!v.start||!v.end||mins(v.end)<=mins(v.start)){alert('開始と終了の時間を確認してください');return;}
+  change(()=>{
+    const p=plan();
+    if(cid)Object.assign(clsById(p,cid),v);
+    else p.classes.push(Object.assign({id:uid('c'),srcId:null,color:v.type==='kids'?'#faeeda':'#e6f1fb',locked:false,members:[]},v));
+  });
+  closeModal();
+}
+function deleteClass(cid){
+  const c=clsById(plan(),cid);
+  if(!confirm('このクラスをなくしますか？'+(c.members.length?'\n生徒'+c.members.length+'名は「行き先未定」に移ります。':'')))return;
+  change(()=>{
+    const p=plan(),x=clsById(p,cid);
+    p.pool.push(...x.members);
+    p.classes=p.classes.filter(y=>y.id!==cid);
+  });
+  closeModal();
+}
+function studentAddModal(){
+  openModal('<h3>新しい生徒（入会予定など）</h3><div class="fr"><label>名前</label><input type="text" id="a-name"></div>'+
+    '<div class="fr"><label>新学年</label><select id="a-grade">'+gradeOpts('')+'</select></div>'+
+    '<p style="font-size:11px;color:#666">「行き先未定」に追加されます。クラスへドラッグしてください。</p>'+
+    '<div class="foot"><button data-m="close">閉じる</button><button class="pri" data-m="add-student">追加</button></div>');
+  $('a-name').focus();
+}
+function settingsModal(){
+  const s=S.settings;
+  openModal('<h3>ルール設定</h3>'+
+    '<div class="fr"><label>小学生以上</label><span>平日は <input type="time" id="r-kids" value="'+s.kidsStart+'"> 以降</span></div>'+
+    '<div class="fr"><label>中高生</label><span>火〜金は <input type="time" id="r-teen" value="'+s.teenStart+'"> 以降</span></div>'+
+    '<div class="fr"><label></label><span>土曜は <input type="time" id="r-sat" value="'+s.satNoon+'"> より前に開始</span></div>'+
+    '<div class="fr"><label>定員</label><input type="number" id="r-cap" min="0" value="'+(s.cap||'')+'" placeholder="空欄なら確認しない" style="width:160px"></div>'+
+    '<div class="foot"><button data-m="close">閉じる</button><button class="pri" data-m="save-settings">保存</button></div>');
+}
+
+// ===== ファイル =====
+function exportFile(){
+  if(!S.plans.length){toast('書き出す案がありません');return;}
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'lres-plan',plans:S.plans,settings:S.settings})],{type:'application/json'}));
+  a.download='新年度プラン_'+today()+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function importFile(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let d=null;try{d=JSON.parse(r.result);}catch(e){}
+    if(!d||d.type!=='lres-plan'||!Array.isArray(d.plans)){alert('新年度プランのファイルではありません');return;}
+    change(()=>{
+      d.plans.forEach(p=>{
+        const i=S.plans.findIndex(x=>x.id===p.id);
+        if(i<0)S.plans.push(p);
+        else if(confirm('「'+S.plans[i].name+'」はすでにあります。ファイルの内容で上書きしますか？'))S.plans[i]=p;
+      });
+      if(!plan()&&S.plans.length)S.cur=S.plans[0].id;
+    });
+    toast('読み込みました');
+  };
+  r.readAsText(file);
+}
+
+// ===== イベント =====
+document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-m]');
+  if(m){
+    const k=m.dataset.m,box=$('box');
+    if(k==='close')closeModal();
+    else if(k==='save-student')saveStudent(box.dataset.sid);
+    else if(k==='cand')saveStudent(box.dataset.sid,m.dataset.cid);
+    else if(k==='del-student'){
+      const sid=box.dataset.sid;
+      if(!confirm('この生徒を案から削除しますか？'))return;
+      change(()=>{const p=plan();p.classes.forEach(c=>c.members=c.members.filter(x=>x!==sid));p.pool=p.pool.filter(x=>x!==sid);p.left=p.left.filter(x=>x!==sid);delete p.students[sid];});
+      closeModal();
+    }
+    else if(k==='save-class')saveClass(box.dataset.cid);
+    else if(k==='del-class')deleteClass(box.dataset.cid);
+    else if(k==='add-student'){
+      const name=$('a-name').value.trim(),grade=$('a-grade').value;
+      if(!name){$('a-name').focus();return;}
+      change(()=>{const p=plan(),id=uid('s');p.students[id]={id,name,grade,note:'',origin:null,avail:{},memo:''};p.pool.push(id);});
+      closeModal();
+    }
+    else if(k==='save-settings'){
+      const v={kidsStart:$('r-kids').value||DEF_SET.kidsStart,teenStart:$('r-teen').value||DEF_SET.teenStart,satNoon:$('r-sat').value||DEF_SET.satNoon,cap:Math.max(0,parseInt($('r-cap').value,10)||0)};
+      change(()=>{S.settings=v;});closeModal();
+    }
+    return;
+  }
+  if(e.target===$('modal')){closeModal();return;}
+  const a=e.target.closest('[data-act]');
+  const chip=e.target.closest('[data-sid]');
+  if(chip&&!$('box').contains(chip)){studentModal(chip.dataset.sid);return;}
+  if(!a)return;
+  const k=a.dataset.act;
+  if(k==='lock')toggleLock(a.dataset.cid);
+  else if(k==='edit-class')classModal(a.dataset.cid);
+  else if(k==='add-class')classModal(null,+a.dataset.dow);
+  else if(k==='add-student')studentAddModal();
+  else if(k==='new')newFromSource();
+  else if(k==='dup')duplicatePlan();
+  else if(k==='rename')renamePlan();
+  else if(k==='del')deletePlan();
+  else if(k==='undo')doUndo();
+  else if(k==='settings')settingsModal();
+  else if(k==='print')window.print();
+  else if(k==='export')exportFile();
+  else if(k==='import')$('file').click();
+  else if(k==='tab'){tab=a.dataset.tab;render();}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='plan-sel'){S.cur=t.value;undo=[];saveState();render();}
+  else if(t.id==='file'){if(t.files[0])importFile(t.files[0]);t.value='';}
+  else if(t.dataset.av){const r=$('box').querySelector('[data-range="'+t.dataset.av+'"]');r.style.display=t.value==='range'?'':'none';}
+});
+// 時間割アプリから別タブで開いた場合は、タブを閉じて戻る（時間割アプリを二重に開かない）
+document.addEventListener('click',e=>{
+  const l=e.target.closest&&e.target.closest('a[href="index.html"]');
+  if(l&&window.opener&&!window.opener.closed){e.preventDefault();window.close();}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+// ドラッグ＆ドロップ（生徒→クラス・トレイ、クラス→曜日）
+function dropTarget(e){
+  if(!drag||!e.target.closest)return null;
+  if(drag.sid)return e.target.closest('.cls,[data-tray]');
+  return e.target.closest('.day');
+}
+const clearDrop=()=>document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+document.addEventListener('dragstart',e=>{
+  if(!e.target.closest)return;
+  const s=e.target.closest('.stu[data-sid]'),h=e.target.closest('.cls-h');
+  drag=s?{sid:s.dataset.sid}:h?{cid:h.dataset.cid}:null;
+  if(drag){e.dataTransfer.setData('text/plain','x');e.dataTransfer.effectAllowed='move';}
+});
+document.addEventListener('dragover',e=>{
+  const t=dropTarget(e);clearDrop();
+  if(t){e.preventDefault();t.classList.add('drop');}
+});
+document.addEventListener('drop',e=>{
+  const t=dropTarget(e);clearDrop();
+  if(!t)return;
+  e.preventDefault();
+  const d=drag;drag=null;
+  if(d.sid)moveStudent(d.sid,t.dataset.tray||t.dataset.cid);
+  else moveClassDay(d.cid,+t.dataset.dow);
+});
+document.addEventListener('dragend',()=>{drag=null;clearDrop();});
+
+render();
+</script>
+</body>
+</html>
