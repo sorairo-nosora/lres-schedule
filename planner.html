@@ -18,6 +18,9 @@ a{color:#185fa5}
 .bar h1{font-size:17px;margin-right:6px}
 .sp{flex:1}
 .sum{display:inline-block;border-radius:14px;padding:3px 10px;font-weight:600;background:#fff;border:1px solid #ddd;cursor:pointer}
+body.ro .dh button,body.ro .lock,body.ro .tray button,body.ro .tray:not(.has){display:none}
+body.ro .cls,body.ro .stu{cursor:default}
+.ro-note{background:#e6f1fb;color:#0c447c;border-radius:14px;padding:3px 10px;font-weight:600;font-size:12px}
 .tabs button.on{background:#1a1a18;color:#fff;border-color:#1a1a18}
 .trays{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 .tray{flex:1;min-width:240px;background:#fff;border:1.5px dashed #bbb;border-radius:10px;padding:7px 9px;min-height:62px}
@@ -97,11 +100,16 @@ body.printing .dh,body.printing .axis{position:static}
 <div id="app"></div>
 <div class="modal" id="modal"><div class="box" id="box"></div></div>
 <div id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <script>
 'use strict';
 // ===== 定数 =====
 const SRC_KEY='eikaiwa_main';      // 時間割アプリの保存データ（このページは読むだけ。絶対に書き込まない）
-const PLAN_KEY='eikaiwa_plan_v1';  // 新年度プランの保存先
+const PLAN_KEY='eikaiwa_plan_v1';  // 新年度プランの保存先（このブラウザ内）
+const FB_CFG_KEY='eikaiwa_fb_config'; // 時間割アプリのFirebase接続設定（読むだけ）
+const CLOUD_PATH='eikaiwa_plan';   // クラウドの保存先。時間割の本番データ(eikaiwa_data)とは別の場所
+const SENT_KEY='eikaiwa_plan_sent';  // 最後にクラウドへ送った内容の目印
 const DJ=['','月','火','水','木','金','土','日'];
 const DAYS=[2,3,4,5,6];
 const GRADES=['T0','PS1','PS2','PS3','E1','E2','E3','E4','E5','E6','JHS1','JHS2','JHS3','HS1','HS2','HS3','grad'];
@@ -115,6 +123,11 @@ let undo=[];
 let drag=null;
 let TL={gs:540,ge:1320,ppm:1.6}; // 時間軸（開始分・終了分・1分あたりのpx）
 let printing=false;
+let db=null;        // クラウド（未接続なら null）
+let cloud='';       // '' | 'sending' | 'error' | 'loading'
+let sendTimer=null;
+let RO=false;       // クラウドの案を閲覧中（編集も保存もしない）
+let roAt=0;
 
 // ===== 共通 =====
 const $=id=>document.getElementById(id);
@@ -139,15 +152,91 @@ function loadState(){
   return s;
 }
 function saveState(){
+  if(RO)return;
   try{localStorage.setItem(PLAN_KEY,JSON.stringify(S));}
   catch(e){toast('⚠️ 保存できませんでした。「書き出し」でファイルに控えてください');}
 }
 // 変更はすべてここを通す（元に戻すに対応）
 function change(fn){
+  if(RO)return;
   undo.push(JSON.stringify(S));if(undo.length>60)undo.shift();
-  fn();saveState();render();
+  fn();saveState();render();scheduleSend();
 }
-function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());saveState();render();}
+function doUndo(){if(RO||!undo.length)return;S=JSON.parse(undo.pop());saveState();render();scheduleSend();}
+
+// ===== クラウド（スマホで見るため） =====
+function initCloud(){
+  try{
+    const cfg=JSON.parse(localStorage.getItem(FB_CFG_KEY));
+    if(cfg&&window.firebase)db=firebase.database(firebase.initializeApp(cfg,'eikaiwa-plan'));
+  }catch(e){console.error('cloud init',e);}
+}
+const payload=()=>JSON.stringify({plans:S.plans,cur:S.cur,settings:S.settings});
+function hash(t){let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h+':'+t.length;}
+const sentHash=()=>{try{return localStorage.getItem(SENT_KEY);}catch(e){return null;}};
+function cloudLabel(){
+  if(!db)return '☁️ クラウド未接続';
+  if(cloud==='sending')return '☁️ 送信中…';
+  if(cloud==='error')return '⚠️ 送信できません（押して再試行）';
+  return sentHash()===hash(payload())?'☁️ クラウド保存済':'☁️ 未送信（押して送る）';
+}
+function showCloud(){const b=$('cloud-st');if(b)b.textContent=cloudLabel();}
+function scheduleSend(){
+  if(RO||!db)return;
+  clearTimeout(sendTimer);sendTimer=setTimeout(sendCloud,1500);
+  showCloud();
+}
+function sendCloud(){
+  clearTimeout(sendTimer);sendTimer=null;
+  if(RO||!db){if(!db)toast('時間割アプリでクラウド接続(🟢)を設定してから開き直してください');return;}
+  const body=payload();
+  cloud='sending';showCloud();
+  db.ref(CLOUD_PATH).set({json:body,savedAt:Date.now()})
+    .then(()=>{localStorage.setItem(SENT_KEY,hash(body));cloud='';showCloud();})
+    .catch(err=>{console.error('cloud send',err);cloud='error';showCloud();toast('クラウドに保存できませんでした');});
+}
+function fetchCloud(){
+  const timeout=new Promise((_,ng)=>setTimeout(()=>ng(new Error('timeout')),10000));
+  return Promise.race([db.ref(CLOUD_PATH).once('value'),timeout]).then(snap=>{
+    const v=snap.val();
+    if(!v||!v.json)return null;
+    const state=JSON.parse(v.json);
+    return state&&Array.isArray(state.plans)?{state,savedAt:v.savedAt}:null;
+  });
+}
+async function viewCloud(){
+  if(!db){toast('時間割アプリでクラウド接続(🟢)を設定してから開き直してください');return;}
+  cloud='loading';render();
+  try{
+    const c=await fetchCloud();
+    cloud='';
+    if(!c||!c.state.plans.length){toast('クラウドに保存された案はまだありません');render();return;}
+    const st=c.state,keep=RO?S.cur:null;
+    st.settings=Object.assign({},DEF_SET,st.settings);
+    if(keep&&st.plans.some(p=>p.id===keep))st.cur=keep;
+    if(!st.plans.some(p=>p.id===st.cur))st.cur=st.plans[0].id;
+    S=st;RO=true;roAt=c.savedAt;undo=[];
+    document.body.classList.add('ro');
+    closeModal();render();
+  }catch(e){
+    console.error('cloud load',e);cloud='';render();
+    toast('クラウドから読み込めませんでした。通信状態を確認してください');
+  }
+}
+function leaveView(){
+  RO=false;S=loadState();
+  document.body.classList.remove('ro');
+  render();
+}
+// 開いたとき：この端末に案がなければクラウドの案を表示。あれば未送信分を送る
+async function startCloud(){
+  if(!db)return;
+  if(!S.plans.length){await viewCloud();return;}
+  const sent=sentHash();
+  if(sent){if(sent!==hash(payload()))sendCloud();return;}
+  try{if(!await fetchCloud())sendCloud();}catch(e){console.error(e);}
+  showCloud();
+}
 
 // ===== 時間割データから案を作る =====
 function readSource(){
@@ -437,19 +526,24 @@ function draw(){
   const p=plan();
   const fileBtns='<button data-act="export" title="案をファイルに保存">書き出し</button><button data-act="import" title="書き出したファイルを読み込む">読み込み</button><input type="file" id="file" accept=".json" style="display:none">';
   if(!p){
+    if(cloud==='loading'){$('app').innerHTML='<div class="empty">クラウドから読み込んでいます…</div>';return;}
     const has=!!readSource();
     $('app').innerHTML='<div class="empty"><h1 style="font-size:19px">新年度プラン</h1>'+
       '<p>今の時間割をコピーして、'+(nendoNow()+1)+'年度の案を作ります。学年は1つ繰り上がります。<br>ここで何を動かしても、<b>本番の時間割は変わりません。</b></p>'+
       (has?'':'<p style="color:#a32d2d">このブラウザに時間割データがありません。先に<a href="index.html">時間割アプリ</a>を開いて最新データを表示してから戻ってきてください。</p>')+
+      '<p style="margin-top:12px;font-size:12px;color:#555">パソコンで作った案をこの端末で見る → <button data-act="view">クラウドの案を見る</button></p>'+
       '<p style="margin-top:12px"><button class="pri" data-act="new"'+(has?'':' disabled')+'>今の時間割から案を作る</button> '+fileBtns+' <a href="index.html" style="margin-left:8px">時間割に戻る</a></p></div>';
     return;
   }
   const n=counts(p);
   const sum=(l,v,col)=>'<span class="sum" data-act="tab" data-tab="list" style="'+(v?'color:'+col:'color:#999')+'">'+l+' '+v+'</span>';
-  $('app').innerHTML=
-    '<div class="bar"><h1>'+p.nendo+'年度プラン</h1><select id="plan-sel">'+S.plans.map(q=>'<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc(q.name)+'</option>').join('')+'</select>'+
+  const head='<h1>'+p.nendo+'年度プラン</h1><select id="plan-sel">'+S.plans.map(q=>'<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc(q.name)+'</option>').join('')+'</select>';
+  const saved=roAt?new Date(roAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  $('app').innerHTML=(RO
+    ?'<div class="bar">'+head+'<span class="ro-note">👀 閲覧のみ（'+saved+' 時点）</span><button data-act="view">🔄 更新</button><button data-act="leave">閲覧をやめる</button><span class="sp"></span><a href="index.html">時間割に戻る</a></div>'
+    :'<div class="bar">'+head+
     '<button data-act="dup">コピー</button><button data-act="new">今の時間割から新規</button><button data-act="rename">名前変更</button><button class="danger" data-act="del">削除</button>'+
-    '<span class="sp"></span><button data-act="undo"'+(undo.length?'':' disabled')+'>↩ 元に戻す</button><button data-act="settings">ルール設定</button><button data-act="print">🖨 印刷</button>'+fileBtns+'<a href="index.html">時間割に戻る</a></div>'+
+    '<span class="sp"></span><button data-act="undo"'+(undo.length?'':' disabled')+'>↩ 元に戻す</button><button data-act="settings">ルール設定</button><button data-act="print">🖨 印刷</button>'+fileBtns+'<button data-act="cloud-send" id="cloud-st" title="スマホで見るためのクラウド保存">'+cloudLabel()+'</button><button data-act="view" title="クラウドに保存されている内容を確認">👀</button><a href="index.html">時間割に戻る</a></div>')+
     '<div class="bar"><span class="tabs"><button data-act="tab" data-tab="grid" class="'+(tab==='grid'?'on':'')+'">時間割の案</button> <button data-act="tab" data-tab="list" class="'+(tab==='list'?'on':'')+'">確認リスト</button></span>'+
     sum('変更',n.changed,'#185fa5')+sum('要確認',n.ask,'#9a6b00')+sum('✕通えない',n.ng,'#a32d2d')+sum('行き先未定',n.pool,'#b25c00')+sum('退会・卒業',n.left,'#555')+sum('📕購入',n.book,'#6b2fa0')+sum('⚠️ルール',n.warn,'#a32d2d')+'</div>'+
     '<h2 id="print-title" style="display:none;font-size:14px;margin-bottom:5px">'+p.nendo+'年度 時間割 '+esc(p.name)+'（'+today()+'）</h2>'+
@@ -510,6 +604,17 @@ function studentModal(sid){
     (!c||c.type==='kids'?'<h4>移動先の候補</h4>'+(candidates(p,s,dest).map(x=>'<div class="cand"><div><b>'+esc(clsLabel(x.c))+'</b><small>'+esc(x.why.join(' / '))+'</small></div><button data-m="cand" data-cid="'+x.c.id+'">ここへ</button></div>').join('')||'<div style="color:#888;font-size:12px">候補のクラスがありません</div>'):'')+
     '<div class="foot">'+(!s.origin?'<button class="danger" data-m="del-student">この生徒を削除</button><span class="sp"></span>':'')+'<button data-m="close">閉じる</button><button class="pri" data-m="save-student">保存</button></div>');
   $('box').dataset.sid=sid;
+}
+function studentInfo(sid){
+  const p=plan(),s=p.students[sid];if(!s)return;
+  const w=whereIs(p,sid),c=typeof w==='object'?w:null;
+  const stL={same:'時間の変更なし',ask:'？ 要確認',fit:'✓ 希望に合う',ok:'✓✓ 保護者OK',ng:'✕ 通えない'};
+  const av=DAYS.filter(d=>s.avail[d]).map(d=>{const a=s.avail[d];return DJ[d]+': '+(a.s==='ok'?'◯':a.s==='ng'?'✕':(a.from||'')+'〜'+(a.to||''));});
+  const row=(l,v)=>v?'<div class="fr"><label>'+l+'</label><span>'+esc(v)+'</span></div>':'';
+  openModal('<h3>'+esc(s.name)+'</h3>'+row('新学年',GL[s.grade])+row('現在',s.origin?slotText(s.origin):'新規')+
+    row('この案',c?slotText(c):w==='pool'?'行き先未定':'退会予定・卒業')+row('確認状況',c?stL[status(s,c)]:'')+
+    row('テキスト購入',c&&needsBook(s,c)?c.textbook:'')+row('通える曜日',av.join(' / '))+row('メモ',s.memo)+row('備考',s.note)+
+    '<div class="foot"><button data-m="close">閉じる</button></div>');
 }
 function readStudentForm(sid){
   const box=$('box');
@@ -651,10 +756,14 @@ document.addEventListener('click',e=>{
   if(e.target===$('modal')){closeModal();return;}
   const a=e.target.closest('[data-act]');
   const chip=e.target.closest('[data-sid]');
-  if(chip&&!$('box').contains(chip)){studentModal(chip.dataset.sid);return;}
+  if(chip&&!$('box').contains(chip)){(RO?studentInfo:studentModal)(chip.dataset.sid);return;}
   if(!a)return;
   const k=a.dataset.act;
-  if(k==='lock')toggleLock(a.dataset.cid);
+  if(k==='view'){viewCloud();return;}
+  if(k==='leave'){leaveView();return;}
+  if(RO&&k!=='tab'&&k!=='print')return;
+  if(k==='cloud-send')sendCloud();
+  else if(k==='lock')toggleLock(a.dataset.cid);
   else if(k==='edit-class')classModal(a.dataset.cid);
   else if(k==='add-class')classModal(null,+a.dataset.dow);
   else if(k==='add-student')studentAddModal();
@@ -671,7 +780,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.id==='plan-sel'){S.cur=t.value;undo=[];saveState();render();}
+  if(t.id==='plan-sel'){S.cur=t.value;undo=[];saveState();render();scheduleSend();}
   else if(t.id==='file'){if(t.files[0])importFile(t.files[0]);t.value='';}
   else if(t.id==='c-type')$('c-grade-row').style.display=t.value==='kids'?'':'none';
   else if(t.dataset.av){const r=$('box').querySelector('[data-range="'+t.dataset.av+'"]');r.style.display=t.value==='range'?'':'none';}
@@ -704,6 +813,7 @@ document.addEventListener('dragstart',e=>{
   const el=elOf(e.target);if(!el)return;
   const s=el.closest('.stu[data-sid]'),card=el.closest('.cls');
   drag=null;
+  if(RO){e.preventDefault();return;}
   if(s)drag={sid:s.dataset.sid};
   else if(card){
     if(card.classList.contains('locked')){e.preventDefault();toast(LOCK_MSG);return;}
@@ -760,7 +870,12 @@ function endPrint(){
 window.addEventListener('beforeprint',preparePrint);
 window.addEventListener('afterprint',endPrint);
 
+// 閉じる直前の変更も送る
+window.addEventListener('pagehide',()=>{if(sendTimer)sendCloud();});
+
+initCloud();
 render();
+startCloud();
 </script>
 </body>
 </html>
